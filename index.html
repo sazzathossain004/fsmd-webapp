@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FSMD — Invoice / Quotation / Debit / Credit Generator</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+:root{--accent:#0b67c2;--muted:#666;--pad:12px;--radius:8px;font-family:Arial,Helvetica,sans-serif}
+body{background:#f4f6f8;margin:0;padding:20px}
+.app{max-width:1100px;margin:0 auto}
+.header{display:flex;align-items:center;gap:16px;background:#fff;padding:16px;border-radius:10px;border:1px solid #e6e9ef}
+.logo img{height:64px}
+.title{flex:1}
+.title h1{margin:0;color:var(--accent);font-size:18px}
+.title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px;justify-content:flex-end}
+.card{background:#fff;padding:18px;border-radius:10px;border:1px solid #e6e9ef;margin-top:16px}
+.grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+.form-section{padding-right:8px}
+.small{font-size:13px;color:var(--muted)}
+input, textarea, select{width:100%;padding:8px;border:1px solid #e6e9ef;border-radius:6px;font-size:14px;box-sizing:border-box}
+.items-table{width:100%;border-collapse:collapse;margin-top:12px}
+.items-table th, .items-table td{border:1px solid #e6e9ef;padding:8px;text-align:left}
+.items-table th{background:#fafbfd}
+.btn{background:var(--accent);color:#fff;padding:8px 10px;border-radius:8px;border:0;cursor:pointer}
+.ghost{background:#fff;color:var(--accent);border:1px solid #e6e9ef}
+.right{text-align:right}
+.preview{border:1px solid #e6e9ef;padding:12px;border-radius:8px;background:#fff}
+.totals{margin-top:12px}
+.totals .row{display:flex;justify-content:space-between;padding:8px;border-top:1px solid #f1f3f5}
+.footer{margin-top:12px;color:var(--muted);font-size:13px}
+@media (max-width:900px){ .grid{grid-template-columns:1fr} .preview{order:2} }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo"><img src="logo.png" alt="logo"></div>
+    <div class="title">
+      <h1>Fatoon Salem Matar Al Dhafiri Contracting Est</h1>
+      <p class="small">CR: 2511113270  •  VAT: 310375306600003  •  2403 Al Khubar</p>
+    </div>
+    <div class="controls">
+      <button id="downloadPdf" class="btn">Download PDF</button>
+      <button id="resetBtn" class="ghost">Reset</button>
+    </div>
+  </div>
+
+  <div class="card grid" style="margin-top:18px">
+    <div class="form-section">
+      <label class="small">Document Type</label>
+      <select id="docType"><option>Quotation</option><option>Invoice</option><option>Debit Note</option><option>Credit Note</option></select>
+
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <div style="flex:1">
+          <label class="small">Document No.</label>
+          <input id="docNo" type="text" value="INV-0001">
+        </div>
+        <div style="width:160px">
+          <label class="small">Date</label>
+          <input id="docDate" type="date">
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;border:none;border-top:1px solid #eef2f6">
+
+      <label class="small">Customer Name</label>
+      <input id="custName" type="text" value="ABC Trading Co.">
+      <label class="small" style="margin-top:8px">Customer Address</label>
+      <textarea id="custAddr" rows="2">Riyadh, Saudi Arabia</textarea>
+      <label class="small" style="margin-top:8px">Customer VAT No.</label>
+      <input id="custVat" type="text" value="301234567800003">
+
+      <hr style="margin:12px 0;border:none;border-top:1px solid #eef2f6">
+
+      <label class="small">Payment Info — Bank</label>
+      <input id="bankName" type="text" value="Saudi National Bank">
+      <label class="small" style="margin-top:8px">Account Name</label>
+      <input id="accountName" type="text" value="Fatoon Salem Matar Al Dhafiri Contracting Est">
+      <label class="small" style="margin-top:8px">IBAN</label>
+      <input id="iban" type="text" value="SA1234567890123456789012">
+
+      <hr style="margin:12px 0;border:none;border-top:1px solid #eef2f6">
+
+      <label class="small">Items</label>
+      <table class="items-table" id="itemsTable">
+        <thead><tr><th style="width:38px">#</th><th>Description</th><th style="width:90px">Qty</th><th style="width:120px">Unit</th><th style="width:120px">VAT 15%</th><th style="width:120px">Total</th><th style="width:40px"></th></tr></thead>
+        <tbody id="itemsBody"></tbody>
+      </table>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="addItem" class="btn">Add Item</button>
+        <button id="clearItems" class="ghost">Clear</button>
+      </div>
+
+    </div>
+
+    <div class="preview" id="previewArea">
+      <!-- Rendered document for print/PDF -->
+      <div id="docPreview" style="padding:8px">
+        <!-- header -->
+        <div style="display:flex;align-items:center;gap:12px;border-bottom:1px solid #e9eef3;padding-bottom:8px">
+          <div style="flex:1">
+            <strong style="font-size:16px">Fatoon Salem Matar Al Dhafiri Contracting Est</strong><br>
+            <span class="small">CR: 2511113270  •  VAT: 310375306600003</span><br>
+            <span class="small">2403 Al Khubar 34611 - 8601, Saudi Arabia</span>
+          </div>
+          <div style="text-align:right;min-width:180px">
+            <div id="previewDocType" style="font-weight:700;background:#f7fbff;padding:6px;border-radius:6px;display:inline-block"></div>
+            <div style="margin-top:6px"><small class="small">No.</small><div id="previewNo"></div></div>
+            <div style="margin-top:6px"><small class="small">Date</small><div id="previewDate"></div></div>
+          </div>
+        </div>
+
+        <!-- customer -->
+        <div style="display:flex;gap:12px;margin-top:12px">
+          <div style="flex:1">
+            <div class="small">Bill To / اسم العميل</div>
+            <div id="previewCustName" style="font-weight:600"></div>
+            <div id="previewCustAddr" class="small"></div>
+            <div class="small" style="margin-top:6px">VAT: <span id="previewCustVat"></span></div>
+          </div>
+          <div style="width:180px;text-align:center">
+            <div id="qrcodePreview"></div>
+            <div class="small" style="margin-top:6px">Scan to verify</div>
+          </div>
+        </div>
+
+        <!-- items table -->
+        <table style="width:100%;border-collapse:collapse;margin-top:12px">
+          <thead>
+            <tr style="background:#fafbfd"><th style="border:1px solid #e6e9ef;padding:8px">#</th><th style="border:1px solid #e6e9ef;padding:8px">Description / الوصف</th><th style="border:1px solid #e6e9ef;padding:8px">Qty</th><th style="border:1px solid #e6e9ef;padding:8px">Unit (SAR)</th><th style="border:1px solid #e6e9ef;padding:8px">VAT 15% (SAR)</th><th style="border:1px solid #e6e9ef;padding:8px">Total (SAR)</th></tr>
+          </thead>
+          <tbody id="previewItems"></tbody>
+        </table>
+
+        <div class="totals">
+          <div class="row"><div class="small">Subtotal (الإجمالي الفرعي)</div><div id="previewSubtotal" class="right"></div></div>
+          <div class="row"><div class="small">Total VAT (إجمالي الضريبة)</div><div id="previewVat" class="right"></div></div>
+          <div class="row" style="font-weight:700"><div>Grand Total (الإجمالي الكلي)</div><div id="previewGrand" class="right"></div></div>
+        </div>
+
+        <div style="margin-top:12px" class="small">Payment Info: <span id="previewBank"></span> — IBAN: <span id="previewIban"></span></div>
+        <div style="margin-top:8px" class="small">Notes: This document complies with Saudi ZATCA VAT regulations. All amounts in SAR.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer small">Host this folder on any static host (Netlify, Vercel, GitHub Pages) or your webserver. PDF is generated client-side.</div>
+</div>
+
+<!-- libs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
+
+<script>
+const VAT_RATE = 0.15;
+const sellerName = "Fatoon Salem Matar Al Dhafiri Contracting Est";
+const sellerVAT = "310375306600003";
+
+// elements
+const itemsBody = document.getElementById('itemsBody');
+const previewItems = document.getElementById('previewItems');
+const previewDocType = document.getElementById('previewDocType');
+const previewNo = document.getElementById('previewNo');
+const previewDate = document.getElementById('previewDate');
+const previewCustName = document.getElementById('previewCustName');
+const previewCustAddr = document.getElementById('previewCustAddr');
+const previewCustVat = document.getElementById('previewCustVat');
+const previewSubtotal = document.getElementById('previewSubtotal');
+const previewVat = document.getElementById('previewVat');
+const previewGrand = document.getElementById('previewGrand');
+const previewBank = document.getElementById('previewBank');
+const previewIban = document.getElementById('previewIban');
+const qrcodePreview = document.getElementById('qrcodePreview');
+
+let items = [];
+
+function isoToday(){ const d=new Date(); return d.toISOString().slice(0,10); }
+document.getElementById('docDate').value = isoToday();
+
+// add initial items
+items.push({desc:'Supply of Building Materials', qty:10, unit:500});
+items.push({desc:'Labour Service', qty:1, unit:1000});
+
+function renderItemsTable(){
+  itemsBody.innerHTML='';
+  items.forEach((it,idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="padding:6px;border:1px solid #e6e9ef">${idx+1}</td>
+      <td style="padding:6px;border:1px solid #e6e9ef"><input class="it-desc" value="${it.desc}" style="width:100%"></td>
+      <td style="padding:6px;border:1px solid #e6e9ef"><input class="it-qty" type="number" min="0" value="${it.qty}" style="width:64px"></td>
+      <td style="padding:6px;border:1px solid #e6e9ef"><input class="it-unit" type="number" min="0" value="${it.unit}" style="width:90px"></td>
+      <td style="padding:6px;border:1px solid #e6e9ef" class="it-vat right"></td>
+      <td style="padding:6px;border:1px solid #e6e9ef" class="it-total right"></td>
+      <td style="padding:6px;border:1px solid #e6e9ef"><button class="btn del">×</button></td>`;
+    itemsBody.appendChild(tr);
+    tr.querySelector('.it-desc').addEventListener('input', (e)=>{ items[idx].desc=e.target.value; updatePreview(); });
+    tr.querySelector('.it-qty').addEventListener('input', (e)=>{ items[idx].qty=parseFloat(e.target.value)||0; updatePreview(); });
+    tr.querySelector('.it-unit').addEventListener('input', (e)=>{ items[idx].unit=parseFloat(e.target.value)||0; updatePreview(); });
+    tr.querySelector('.del').addEventListener('click', ()=>{ items.splice(idx,1); renderItemsTable(); updatePreview(); });
+  });
+  updatePreview();
+}
+
+function updatePreview(){
+  // header
+  const docType = document.getElementById('docType').value;
+  previewDocType.textContent = docType;
+  previewNo.textContent = document.getElementById('docNo').value;
+  previewDate.textContent = document.getElementById('docDate').value;
+  previewCustName.textContent = document.getElementById('custName').value;
+  previewCustAddr.textContent = document.getElementById('custAddr').value;
+  previewCustVat.textContent = document.getElementById('custVat').value;
+  previewBank.textContent = document.getElementById('bankName').value;
+  previewIban.textContent = document.getElementById('iban').value;
+
+  // items
+  previewItems.innerHTML='';
+  let subtotal=0, totalVat=0;
+  items.forEach((it,idx)=>{
+    const vat = it.qty*it.unit*VAT_RATE;
+    const tot = it.qty*it.unit + vat;
+    subtotal += it.qty*it.unit;
+    totalVat += vat;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="border:1px solid #e6e9ef;padding:6px">${idx+1}</td>
+      <td style="border:1px solid #e6e9ef;padding:6px">${escapeHtml(it.desc)}</td>
+      <td style="border:1px solid #e6e9ef;padding:6px" class="right">${it.qty}</td>
+      <td style="border:1px solid #e6e9ef;padding:6px" class="right">${it.unit.toFixed(2)}</td>
+      <td style="border:1px solid #e6e9ef;padding:6px" class="right">${(vat).toFixed(2)}</td>
+      <td style="border:1px solid #e6e9ef;padding:6px" class="right">${(tot).toFixed(2)}</td>`;
+    previewItems.appendChild(tr);
+  });
+  previewSubtotal.textContent = subtotal.toFixed(2);
+  previewVat.textContent = totalVat.toFixed(2);
+  previewGrand.textContent = (subtotal+totalVat).toFixed(2) + " SAR";
+
+  // update table small vat/total cells
+  const vatCells = document.querySelectorAll('.it-vat');
+  const totalCells = document.querySelectorAll('.it-total');
+  items.forEach((it,idx)=>{
+    if(vatCells[idx]) vatCells[idx].textContent = (it.qty*it.unit*VAT_RATE).toFixed(2);
+    if(totalCells[idx]) totalCells[idx].textContent = (it.qty*it.unit*(1+VAT_RATE)).toFixed(2);
+  });
+
+  // QR
+  const qrText = `Seller: ${sellerName}; VAT: ${sellerVAT}; Invoice: ${document.getElementById('docNo').value}; Date: ${document.getElementById('docDate').value}; Total: ${(subtotal+totalVat).toFixed(2)}; VAT: ${totalVat.toFixed(2)}`;
+  qrcodePreview.innerHTML='';
+  new QRCode(qrcodePreview, {text:qrText,width:160,height:160,correctLevel:QRCode.CorrectLevel.M});
+  const cap = document.createElement('div'); cap.className='small'; cap.style.marginTop='6px'; cap.textContent = qrText;
+  qrcodePreview.appendChild(cap);
+}
+
+// helpers
+function escapeHtml(s){ return (s+'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+// add / clear handlers
+document.getElementById('addItem').addEventListener('click', ()=>{ items.push({desc:'New Item',qty:1,unit:0}); renderItemsTable(); });
+document.getElementById('clearItems').addEventListener('click', ()=>{ items=[]; renderItemsTable(); });
+
+document.getElementById('docType').addEventListener('change', updatePreview);
+document.getElementById('docNo').addEventListener('input', updatePreview);
+document.getElementById('docDate').addEventListener('change', updatePreview);
+document.getElementById('custName').addEventListener('input', updatePreview);
+document.getElementById('custAddr').addEventListener('input', updatePreview);
+document.getElementById('custVat').addEventListener('input', updatePreview);
+document.getElementById('bankName').addEventListener('input', updatePreview);
+document.getElementById('iban').addEventListener('input', updatePreview);
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{ location.reload(); });
+
+// PDF download
+document.getElementById('downloadPdf').addEventListener('click', ()=>{
+  // use html2pdf to generate client-side PDF
+  const element = document.getElementById('docPreview');
+  const opt = {
+    margin:       0.4,
+    filename:     (document.getElementById('docNo').value || 'document') + '.pdf',
+    image:        { type: 'jpeg', quality: 0.98 },
+    html2canvas:  { scale: 2 },
+    jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+  };
+  html2pdf().set(opt).from(element).save();
+});
+
+// initialize
+renderItemsTable();
+</script>
+</body>
+</html>
